@@ -11,8 +11,44 @@ import (
 	"testing"
 
 	"github.com/nestybox/sysbox-libs/mount"
+	"github.com/nestybox/sysbox-libs/overlayUtils"
 	"golang.org/x/sys/unix"
 )
+
+// TestGetBottomMountOptSELinuxContext verifies that the SELinux MLS context
+// label of the original rootfs mount - whose value contains a comma inside
+// quotes - survives the round-trip through getBottomMountOpt() intact.
+// Before the fix the option string was split on every comma, cutting the
+// context in two; the pieces were then reassembled in arbitrary order, so
+// the kernel received a garbage option and rejected the mount with EINVAL.
+func TestGetBottomMountOptSELinuxContext(t *testing.T) {
+	const mlsContext = `context="system_u:object_r:container_file_t:s0:c47,c884"`
+
+	mi := &mount.Info{
+		VfsOpts:  "rw,lowerdir=/lower1:/lower2,upperdir=/upper,workdir=/work,index=on," + mlsContext,
+		Optional: "shared",
+	}
+
+	_, options, _ := getBottomMountOpt(mi, []interface{}{"metacopy=on"})
+
+	// The context label must be present as a single intact option.
+	found := false
+	for _, opt := range overlayUtils.SplitOpts(options) {
+		if opt == mlsContext {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("SELinux context %q not found intact in mount options %q",
+			mlsContext, options)
+	}
+
+	// The added option must be present as well.
+	if !strings.Contains(options, "metacopy=on") {
+		t.Errorf("mount option %q missing from %q", "metacopy=on", options)
+	}
+}
 
 func TestSetupBottomMountInvalidBase(t *testing.T) {
 	base := t.TempDir()
