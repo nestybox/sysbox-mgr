@@ -24,6 +24,7 @@ import (
 
 	mapset "github.com/deckarep/golang-set"
 	"github.com/nestybox/sysbox-libs/mount"
+	"github.com/nestybox/sysbox-libs/overlayUtils"
 	"github.com/nestybox/sysbox-mgr/internal/overlay"
 	"github.com/sirupsen/logrus"
 	"golang.org/x/sys/unix"
@@ -251,12 +252,12 @@ func getBottomMountOpt(origRootfsMntInfo *mount.Info, wantOpts []interface{}) (i
 	// workdir options with the new ones.
 
 	currVfsOpts := mapset.NewSet()
-	for _, opt := range strings.Split(origRootfsMntInfo.VfsOpts, ",") {
+	for _, opt := range overlayUtils.SplitOpts(origRootfsMntInfo.VfsOpts) {
 		currVfsOpts.Add(opt)
 	}
 
 	currMntOpts := mapset.NewSet()
-	for _, opt := range strings.Split(origRootfsMntInfo.Opts, ",") {
+	for _, opt := range overlayUtils.SplitOpts(origRootfsMntInfo.Opts) {
 		currMntOpts.Add(opt)
 	}
 
